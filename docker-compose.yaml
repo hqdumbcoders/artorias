@@ -1,0 +1,50 @@
+services:
+  artorias:
+    build: .
+    ports: 
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: artorias
+      PGUSER: artorias
+      PGPASSWORD: "${ARTORIAS_POSTGRES_PASSWORD:?Set ARTORIAS_POSTGRES_PASSWORD in .env}"
+      ARTORIAS_RABBITMQ_ADDR: "rabbitmq:5672"
+      ARTORIAS_RABBITMQ_USER: artorias
+      ARTORIAS_RABBITMQ_PASSWORD: "${ARTORIAS_RABBITMQ_PASSWORD:?Set ARTORIAS_RABBITMQ_PASSWORD in .env}"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  rabbitmq:
+    image: rabbitmq:4.4.2
+    environment:
+      RABBITMQ_DEFAULT_USER: artorias
+      RABBITMQ_DEFAULT_PASS: "${ARTORIAS_RABBITMQ_PASSWORD:?Set ARTORIAS_RABBITMQ_PASSWORD in .env}"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_listener", "5672"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+  
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: artorias
+      POSTGRES_DB: artorias
+      POSTGRES_PASSWORD: ${ARTORIAS_POSTGRES_PASSWORD:?Set ARTORIAS_POSTGRES_PASSWORD in .env}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "artorias", "-d", "artorias"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
